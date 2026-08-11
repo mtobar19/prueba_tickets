@@ -1,0 +1,14 @@
+{
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Spring Boot-TicketsApplication<tickets>",
+            "request": "launch",
+            "cwd": "${workspaceFolder}",
+            "mainClass": "com.soporte.tickets.TicketsApplication",
+            "projectName": "tickets",
+            "args": "",
+            "envFile": "${workspaceFolder}/.env"
+        }
+    ]
+}

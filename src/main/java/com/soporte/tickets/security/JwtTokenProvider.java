@@ -3,6 +3,7 @@ package com.soporte.tickets.security;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import io.jsonwebtoken.security.SignatureException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -64,7 +65,7 @@ public class JwtTokenProvider {
                     .build()
                     .parseClaimsJws(token);
             return true;
-        } catch (SecurityException | MalformedJwtException ex) {
+        } catch (SignatureException | MalformedJwtException ex) {
             log.error("Firma JWT inválida: {}", ex.getMessage());
         } catch (ExpiredJwtException ex) {
             log.error("Token JWT expirado: {}", ex.getMessage());

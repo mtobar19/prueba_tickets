@@ -42,6 +42,7 @@ class TicketControllerTest {
         TicketCreateRequest request = new TicketCreateRequest();
         request.setTitulo("Problema con internet");
         request.setDescripcion("Desde esta mañana no puedo conectarme a internet.");
+        request.setCategoria(com.soporte.tickets.entity.Categoria.CONECTIVIDAD);
 
         TicketResponse mockResponse = new TicketResponse();
         mockResponse.setId(1L);

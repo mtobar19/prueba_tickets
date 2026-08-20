@@ -8,13 +8,20 @@
 <body class="bg-light d-flex justify-content-center align-items-center vh-100">
 
     <div class="text-center">
-        <div class="spinner-border text-primary mb-3" role="status">
+        <div id="spinner" class="spinner-border text-primary mb-3" role="status">
             <span class="visually-hidden">Cargando...</span>
         </div>
-        <h5 class="text-secondary">Verificando credenciales y redirigiendo...</h5>
+        <h5 id="mensajeEstado" class="text-secondary">Verificando credenciales y redirigiendo...</h5>
     </div>
 
     <script>
+        function mostrarFallo(mensaje) {
+            document.getElementById("spinner").classList.add("d-none");
+            const estado = document.getElementById("mensajeEstado");
+            estado.classList.replace("text-secondary", "text-danger");
+            estado.textContent = mensaje;
+        }
+
         async function redirigirSegunRol() {
             const token = localStorage.getItem("jwt_token");
             if (!token) {
@@ -29,7 +36,25 @@
                     headers: { "Authorization": "Bearer " + token }
                 });
 
-                if (!response.ok) throw new Error("Token expirado o inválido");
+                if (!response.ok) {
+                    let mensaje = `No se pudo verificar la sesión (HTTP ${response.status}).`;
+                    try {
+                        const cuerpo = await response.json();
+                        if (cuerpo.message) mensaje = cuerpo.message;
+                    } catch (e) {
+                        console.error("Respuesta de error sin cuerpo JSON", e);
+                    }
+                    console.error(mensaje);
+
+                    // Solo se descarta el token cuando la sesión realmente no es válida
+                    if (response.status === 401 || response.status === 403) {
+                        localStorage.removeItem("jwt_token");
+                        window.location.href = "/login?motivo=" + encodeURIComponent(mensaje);
+                    } else {
+                        mostrarFallo(mensaje);
+                    }
+                    return;
+                }
 
                 const data = await response.json();
                 const email = data.username ? data.username.toLowerCase() : "";
@@ -44,9 +69,9 @@
                 }
 
             } catch (error) {
+                // Un fallo de red no invalida la sesión: se informa sin borrar el token
                 console.error("Error en la redirección:", error);
-                localStorage.removeItem("jwt_token");
-                window.location.href = "/login";
+                mostrarFallo("No se pudo contactar con el servidor: " + error.message);
             }
         }
 

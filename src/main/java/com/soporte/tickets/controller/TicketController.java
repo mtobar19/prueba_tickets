@@ -23,6 +23,7 @@ import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.web.bind.annotation.*;
@@ -52,7 +53,7 @@ public class TicketController {
             @Valid @RequestBody TicketCreateRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
 
-        TicketResponse response = ticketService.crearTicket(request, userDetails.getUsername());
+        TicketResponse response = ticketService.crearTicket(request, obtenerUsername(userDetails));
         return new ResponseEntity<>(response, HttpStatus.CREATED);
     }
 
@@ -95,7 +96,7 @@ public class TicketController {
             @AuthenticationPrincipal UserDetails userDetails) {
 
         // ✅ Pasamos el email del usuario para validar si es suyo (en caso de ser rol USUARIO)
-        TicketResponse response = ticketService.actualizarTicketPorUsuario(id, request, userDetails.getUsername());
+        TicketResponse response = ticketService.actualizarTicketPorUsuario(id, request, obtenerUsername(userDetails));
         return ResponseEntity.ok(response);
     }
 
@@ -122,7 +123,7 @@ public class TicketController {
     )
     @ApiResponses(value = {
         @ApiResponse(responseCode = "200", description = "Estado del ticket actualizado con éxito"),
-        @ApiResponse(responseCode = "400", description = "Transición de estado no permitida"),
+        @ApiResponse(responseCode = "409", description = "Transición de estado no permitida"),
         @ApiResponse(responseCode = "404", description = "Ticket no encontrado")
     })
     @PatchMapping("/{id}/estado")
@@ -160,5 +161,17 @@ public class TicketController {
     public ResponseEntity<Void> eliminarTicket(@PathVariable Long id) {
         ticketService.eliminarTicket(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /**
+     * Evita un NullPointerException (HTTP 500) cuando la petición llega sin usuario
+     * autenticado: se responde 401 con el formato de error de la API.
+     */
+    private String obtenerUsername(UserDetails userDetails) {
+        if (userDetails == null) {
+            throw new AuthenticationCredentialsNotFoundException(
+                    "No hay un usuario autenticado asociado a la petición.");
+        }
+        return userDetails.getUsername();
     }
 }

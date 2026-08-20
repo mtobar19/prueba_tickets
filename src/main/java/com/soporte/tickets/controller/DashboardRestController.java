@@ -4,7 +4,9 @@ import com.soporte.tickets.dto.response.TicketResponse;
 
 import com.soporte.tickets.service.TicketService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -13,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/dashboard")
@@ -24,6 +25,11 @@ public class DashboardRestController {
 
     @GetMapping("/data")
     public ResponseEntity<Map<String, Object>> obtenerDatosDashboard(Authentication authentication) {
+        if (authentication == null || !authentication.isAuthenticated()) {
+            throw new AuthenticationCredentialsNotFoundException(
+                    "Debe autenticarse para consultar los datos del panel.");
+        }
+
         String email = authentication.getName();
 
         // Determinar roles basándose en la configuración de seguridad de tu TicketController
@@ -42,16 +48,13 @@ public class DashboardRestController {
 
         if (esAdmin) {
             response.put("tituloPanel", "Panel de Administrador (Todos los Tickets)");
-            ticketsDto = ticketService.listarTickets(null, null, null, null, org.springframework.data.domain.Pageable.unpaged()).getContent();
+            ticketsDto = ticketService.listarTickets(null, null, null, null, Pageable.unpaged()).getContent();
         } else if (esTecnico) {
             response.put("tituloPanel", "Panel de Soporte / Técnico");
-            ticketsDto = ticketService.listarTickets(null, null, null, null, org.springframework.data.domain.Pageable.unpaged()).getContent();
+            ticketsDto = ticketService.listarTickets(null, null, null, null, Pageable.unpaged()).getContent();
         } else {
             response.put("tituloPanel", "Panel de Usuario - Mis Tickets");
-            ticketsDto = ticketService.listarTickets(null, null, null, null, org.springframework.data.domain.Pageable.unpaged())
-                    .getContent()
-                    .stream()
-                    .collect(Collectors.toList());
+            ticketsDto = ticketService.listarTickets(null, null, null, null, Pageable.unpaged()).getContent();
         }
 
         response.put("tickets", ticketsDto);

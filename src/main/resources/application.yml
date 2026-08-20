@@ -10,16 +10,16 @@ spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/prueba_tickets_ia
     username: postgres
-    password: 123456
+    password: ${DB_PASSWORD}
 
   jpa:
     hibernate:
       ddl-auto: update
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
-        format_sql: true
-        highlight_sql: true
+        format_sql: false
+        highlight_sql: false
 
 springdoc:
   swagger-ui:
@@ -30,11 +30,11 @@ springdoc:
     path: /v3/api-docs
 
 jwt:
-  secret: 404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970
+  secret: ${JWT_SECRET}
   expiration-ms: 86400000
 
 logging:
   level:
     root: INFO
     'com.soporte.tickets': DEBUG
-    'org.hibernate.SQL': DEBUG
+    'org.hibernate.SQL': OFF

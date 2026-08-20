@@ -69,9 +69,16 @@ public class TicketController {
     @PreAuthorize("hasAnyAuthority('USUARIO', 'SOPORTE', 'ADMIN', 'ROLE_USUARIO', 'ROLE_SOPORTE', 'ROLE_ADMIN')")
     public ResponseEntity<TicketResponse> obtenerPorId(
             @Parameter(description = "ID numérico del ticket", example = "1")
-            @PathVariable Long id) {
+            @PathVariable Long id,
+            @AuthenticationPrincipal UserDetails userDetails) {
 
-        TicketResponse response = ticketService.obtenerPorId(id);
+        boolean esUsuario = userDetails.getAuthorities().stream()
+                .anyMatch(authority -> authority.getAuthority().equals("ROLE_USUARIO")
+                        || authority.getAuthority().equals("USUARIO"));
+
+        TicketResponse response = esUsuario
+                ? ticketService.obtenerPorId(id, userDetails.getUsername())
+                : ticketService.obtenerPorId(id);
         return ResponseEntity.ok(response);
     }
 

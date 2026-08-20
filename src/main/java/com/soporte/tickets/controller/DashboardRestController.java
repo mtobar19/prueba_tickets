@@ -13,7 +13,6 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 @RestController
 @RequestMapping("/api/v1/dashboard")
@@ -48,10 +47,8 @@ public class DashboardRestController {
             ticketsDto = ticketService.listarTickets(null, null, null, null, org.springframework.data.domain.Pageable.unpaged()).getContent();
         } else {
             response.put("tituloPanel", "Panel de Usuario - Mis Tickets");
-            ticketsDto = ticketService.listarTickets(null, null, null, null, org.springframework.data.domain.Pageable.unpaged())
-                    .getContent()
-                    .stream()
-                    .collect(Collectors.toList());
+            ticketsDto = ticketService.listarTicketsPorUsuario(email, org.springframework.data.domain.Pageable.unpaged())
+                    .getContent();
         }
 
         response.put("tickets", ticketsDto);

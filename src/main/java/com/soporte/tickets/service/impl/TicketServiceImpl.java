@@ -68,6 +68,24 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public TicketResponse obtenerPorId(Long id, String emailUsuario) {
+        Ticket ticket = ticketRepository.findByIdConRelaciones(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket", "id", id));
+
+        Usuario usuario = usuarioRepository.findByEmail(emailUsuario)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario", "email", emailUsuario));
+
+        if (usuario.getRol() == null || !usuario.getRol().esPersonalTecnico()) {
+            if (ticket.getUsuario() == null || !ticket.getUsuario().getId().equals(usuario.getId())) {
+                throw new AccessDeniedException("No tienes permisos para consultar este ticket porque no te pertenece.");
+            }
+        }
+
+        return ticketMapper.toResponse(ticket);
+    }
+
+    @Override
     @Transactional
     public TicketResponse actualizarTicket(Long id, TicketCreateRequest request) {
         Ticket ticket = ticketRepository.findById(id)
@@ -117,6 +135,14 @@ public class TicketServiceImpl implements TicketService {
     public Page<TicketResponse> listarTickets(EstadoTicket estado, Categoria categoria, Prioridad prioridad, Long usuarioId, Pageable pageable) {
         return ticketRepository.filtrarTickets(estado, categoria, prioridad, usuarioId, pageable)
                 .map(ticketMapper::toResponse);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<TicketResponse> listarTicketsPorUsuario(String emailUsuario, Pageable pageable) {
+        Usuario usuario = usuarioRepository.findByEmail(emailUsuario)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario", "email", emailUsuario));
+        return listarTickets(null, null, null, usuario.getId(), pageable);
     }
 
     @Override

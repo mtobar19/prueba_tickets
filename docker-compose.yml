@@ -8,7 +8,7 @@ services:
     environment:
       POSTGRES_DB: prueba_tickets_ia
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: 123456
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD debe estar definida}
     ports:
       - "5432:5432" # Expone la BD hacia tu máquina local
     volumes:

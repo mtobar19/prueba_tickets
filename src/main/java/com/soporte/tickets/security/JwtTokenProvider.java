@@ -3,6 +3,7 @@ package com.soporte.tickets.security;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
@@ -24,6 +25,21 @@ public class JwtTokenProvider {
 
     @Value("${jwt.expiration-ms}")
     private long jwtExpirationInMs;
+
+    private Key claveFirma;
+
+    @PostConstruct
+    void validarClaveFirma() {
+        try {
+            byte[] keyBytes = Decoders.BASE64.decode(secretKey);
+            if (keyBytes.length < 32) {
+                throw new IllegalArgumentException("La clave JWT debe tener al menos 256 bits.");
+            }
+            claveFirma = Keys.hmacShaKeyFor(keyBytes);
+        } catch (IllegalArgumentException ex) {
+            throw new IllegalStateException("La configuración jwt.secret debe ser una clave Base64 válida de al menos 256 bits.", ex);
+        }
+    }
 
     /**
      * Genera un token JWT firmado para el usuario autenticado.
@@ -77,7 +93,6 @@ public class JwtTokenProvider {
     }
 
     private Key obtenerClaveFirma() {
-        byte[] keyBytes = Decoders.BASE64.decode(secretKey);
-        return Keys.hmacShaKeyFor(keyBytes);
+        return claveFirma;
     }
 }

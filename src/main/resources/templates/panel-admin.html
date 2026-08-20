@@ -5,18 +5,7 @@
     <title>Panel de Administrador - Sistema de Tickets</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.10.5/font/bootstrap-icons.css">
-    <style>
-        .btn-action {
-            width: 34px;
-            height: 34px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            padding: 0;
-            border-radius: 6px;
-            flex-shrink: 0;
-        }
-    </style>
+    <link rel="stylesheet" href="/css/panel.css">
 </head>
 <body class="bg-light">
 
@@ -152,140 +141,17 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/js/tickets-auth.js"></script>
+    <script src="/js/tickets-panel.js"></script>
     <script>
-        function apiFetch(url, options = {}) {
-            const token = localStorage.getItem("jwt_token");
-            if (!token) { window.location.href = "/login"; return Promise.reject("Sin token"); }
-            options.headers = { ...options.headers, "Authorization": "Bearer " + token };
-            return fetch(url, options);
-        }
-
-        let ticketsGlobales = [];
-
-        function cargarDashboard() {
-            apiFetch("/api/v1/dashboard/data", { method: "GET" })
-            .then(res => res.json())
-            .then(data => {
-                document.getElementById("lblUsuario").textContent = "Administrador: " + data.username;
-                ticketsGlobales = data.tickets || [];
-                renderizarTabla(ticketsGlobales);
-            })
-            .catch(err => { console.error(err); cerrarSesion(); });
-        }
-
-        function renderizarTabla(lista) {
-            const tbody = document.getElementById("tablaTicketsBody");
-            tbody.innerHTML = "";
-            if (lista.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="6" class="text-center text-muted py-4">No hay tickets registrados.</td></tr>`;
-                return;
-            }
-            lista.forEach(t => {
-                let badgePrioridad = "bg-secondary";
-                if (t.prioridad === "ALTA") badgePrioridad = "bg-warning text-dark";
-                else if (t.prioridad === "CRITICA") badgePrioridad = "bg-danger";
-                else if (t.prioridad === "MEDIA") badgePrioridad = "bg-info text-dark";
-                else if (t.prioridad === "BAJA") badgePrioridad = "bg-success";
-
-                let tdPrioridad = `<td class="text-center"><span class="badge ${badgePrioridad}">${t.prioridad || 'MEDIA'}</span></td>`;
-                let tdEstado = `
-                    <td class="text-center">
-                        <select class="form-select form-select-sm" onchange="cambiarEstado(${t.id}, this.value)">
-                            <option value="ABIERTO" ${t.estado === 'ABIERTO' ? 'selected' : ''}>Abierto</option>
-                            <option value="EN_PROCESO" ${t.estado === 'EN_PROCESO' ? 'selected' : ''}>En Proceso</option>
-                            <option value="RESUELTO" ${t.estado === 'RESUELTO' ? 'selected' : ''}>Resuelto</option>
-                            <option value="CERRADO" ${t.estado === 'CERRADO' ? 'selected' : ''}>Cerrado</option>
-                        </select>
-                    </td>`;
-
-                let botonesAccion = `
-                    <div class="d-flex justify-content-center gap-1 flex-nowrap">
-                        <button class="btn btn-sm btn-info text-white btn-action" onclick="obtenerDetalle(${t.id})" title="Ver Detalle"><i class="bi bi-eye"></i></button>
-                        <button class="btn btn-sm btn-secondary text-white btn-action" onclick="prepararEdicion(${t.id})" title="Editar"><i class="bi bi-pencil"></i></button>
-                        <button class="btn btn-sm btn-warning text-dark btn-action" onclick="abrirModalAsignar(${t.id})" title="Asignar Técnico"><i class="bi bi-person-plus"></i></button>
-                        <button class="btn btn-sm btn-danger text-white btn-action" onclick="eliminarTicket(${t.id})" title="Eliminar"><i class="bi bi-trash"></i></button>
-                    </div>
-                `;
-                tbody.innerHTML += `<tr><td>${t.id}</td><td>${t.titulo}</td><td>${t.descripcion}</td>${tdPrioridad}${tdEstado}<td class="text-center">${botonesAccion}</td></tr>`;
-            });
-        }
-
-        function filtrarTickets() {
-            const texto = document.getElementById("inputBuscar").value.toLowerCase();
-            const estadoFiltro = document.getElementById("filtroEstado").value;
-            const prioridadFiltro = document.getElementById("filtroPrioridad").value;
-            const filtrados = ticketsGlobales.filter(t => {
-                const coincideTexto = t.id.toString().includes(texto) || (t.titulo && t.titulo.toLowerCase().includes(texto)) || (t.descripcion && t.descripcion.toLowerCase().includes(texto));
-                const coincideEstado = !estadoFiltro || t.estado === estadoFiltro;
-                const coincidePrioridad = !prioridadFiltro || t.prioridad === prioridadFiltro;
-                return coincideTexto && coincideEstado && coincidePrioridad;
-            });
-            renderizarTabla(filtrados);
-        }
-
-        function prepararCreacion() {
-            document.getElementById("modalTituloLabel").textContent = "Crear Nuevo Ticket";
-            document.getElementById("formTicket").reset();
-            document.getElementById("inputIdTicket").value = "";
-        }
-
-        function prepararEdicion(id) {
-            const ticket = ticketsGlobales.find(t => t.id === id);
-            if (!ticket) return;
-            document.getElementById("modalTituloLabel").textContent = `Editar Ticket #${ticket.id}`;
-            document.getElementById("inputIdTicket").value = ticket.id;
-            document.getElementById("inputTitulo").value = ticket.titulo;
-            document.getElementById("inputCategoria").value = ticket.categoria || "CONECTIVIDAD";
-            document.getElementById("inputDescripcion").value = ticket.descripcion;
-            new bootstrap.Modal(document.getElementById("modalTicket")).show();
-        }
-
-        function obtenerDetalle(id) {
-            const ticket = ticketsGlobales.find(t => t.id === id);
-            if (!ticket) return;
-            document.getElementById("detId").textContent = ticket.id;
-            document.getElementById("detTitulo").textContent = ticket.titulo;
-            document.getElementById("detCategoria").textContent = ticket.categoria || "N/A";
-            document.getElementById("detEstado").textContent = ticket.estado;
-            document.getElementById("detDescripcion").textContent = ticket.descripcion;
-            new bootstrap.Modal(document.getElementById("modalDetalle")).show();
-        }
-
-        document.getElementById("formTicket").addEventListener("submit", function(e) {
-            e.preventDefault();
-            const id = document.getElementById("inputIdTicket").value;
-            const payload = {
-                titulo: document.getElementById("inputTitulo").value,
-                descripcion: document.getElementById("inputDescripcion").value,
-                categoria: document.getElementById("inputCategoria").value
-            };
-            apiFetch(id ? `/api/v1/tickets/${id}` : "/api/v1/tickets", {
-                method: id ? "PUT" : "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify(payload)
-            }).then(res => {
-                if (res.ok) {
-                    bootstrap.Modal.getInstance(document.getElementById("modalTicket")).hide();
-                    cargarDashboard();
-                } else { alert("Error al procesar ticket"); }
-            });
+        TicketsPanel.init({
+            etiquetaUsuario: "Administrador",
+            columnas: 6,
+            permiteCambiarEstado: true,
+            permiteEditar: true,
+            permiteAsignar: true,
+            permiteEliminar: true
         });
-
-        function cambiarEstado(id, val) {
-            apiFetch(`/api/v1/tickets/${id}/estado?estado=${val}`, { method: "PATCH" })
-            .then(r => { if (r.ok) cargarDashboard(); else alert("Error al cambiar estado"); });
-        }
-
-        function abrirModalAsignar(id) { alert("Función para asignar técnico al ticket #" + id); }
-
-        function eliminarTicket(id) {
-            if (!confirm("¿Estás seguro de eliminar este ticket?")) return;
-            apiFetch(`/api/v1/tickets/${id}`, { method: "DELETE" })
-            .then(r => { if (r.ok) cargarDashboard(); else alert("Error al eliminar ticket"); });
-        }
-
-        window.onload = () => { if (!localStorage.getItem("jwt_token")) window.location.href = "/login"; else cargarDashboard(); };
-        function cerrarSesion() { localStorage.removeItem("jwt_token"); window.location.href = "/login"; }
     </script>
 </body>
 </html>

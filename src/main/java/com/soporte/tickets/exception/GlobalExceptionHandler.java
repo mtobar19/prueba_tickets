@@ -23,29 +23,13 @@ public class GlobalExceptionHandler {
     // Recurso No Encontrado (HTTP 404)
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleResourceNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
-        ErrorResponse error = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.NOT_FOUND.value())
-                .error("NOT_FOUND")
-                .message(ex.getMessage())
-                .path(request.getRequestURI())
-                .build();
-
-        return new ResponseEntity<>(error, HttpStatus.NOT_FOUND);
+        return respuesta(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage(), request);
     }
 
     // Argumentos Inválidos o Reglas de Negocio Violadas (HTTP 400)
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<ErrorResponse> handleIllegalArgument(IllegalArgumentException ex, HttpServletRequest request) {
-        ErrorResponse error = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error("BAD_REQUEST")
-                .message(ex.getMessage())
-                .path(request.getRequestURI())
-                .build();
-
-        return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
+        return respuesta(HttpStatus.BAD_REQUEST, "BAD_REQUEST", ex.getMessage(), request);
     }
 
     //  Fallo de Validaciones DTO - @Valid (HTTP 400)
@@ -56,13 +40,9 @@ public class GlobalExceptionHandler {
             errores.put(fieldError.getField(), fieldError.getDefaultMessage());
         }
 
-        ErrorResponse error = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.BAD_REQUEST.value())
-                .error("VALIDATION_ERROR")
-                .message("Uno o varios campos del formulario contienen errores de validación.")
-                .detallesCampos(errores) // Si tu ErrorResponse tiene este mapa, lo asignas directamente
-                .path(request.getRequestURI())
+        ErrorResponse error = construir(HttpStatus.BAD_REQUEST, "VALIDATION_ERROR",
+                "Uno o varios campos del formulario contienen errores de validación.", request)
+                .detallesCampos(errores)
                 .build();
 
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
@@ -71,29 +51,15 @@ public class GlobalExceptionHandler {
     // Credenciales de Login Incorrectas (HTTP 401)
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ErrorResponse> handleBadCredentials(BadCredentialsException ex, HttpServletRequest request) {
-        ErrorResponse error = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.UNAUTHORIZED.value())
-                .error("UNAUTHORIZED")
-                .message("Correo electrónico o contraseña incorrectos.")
-                .path(request.getRequestURI())
-                .build();
-
-        return new ResponseEntity<>(error, HttpStatus.UNAUTHORIZED);
+        return respuesta(HttpStatus.UNAUTHORIZED, "UNAUTHORIZED",
+                "Correo electrónico o contraseña incorrectos.", request);
     }
 
     // Acceso Prohibido por Roles - @PreAuthorize (HTTP 403)
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ErrorResponse> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
-        ErrorResponse error = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.FORBIDDEN.value())
-                .error("FORBIDDEN")
-                .message("No tienes permisos suficientes para realizar esta acción.")
-                .path(request.getRequestURI())
-                .build();
-
-        return new ResponseEntity<>(error, HttpStatus.FORBIDDEN);
+        return respuesta(HttpStatus.FORBIDDEN, "FORBIDDEN",
+                "No tienes permisos suficientes para realizar esta acción.", request);
     }
 
     // Captura de Errores Inesperados del Servidor (HTTP 500)
@@ -101,14 +67,22 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleGenericException(Exception ex, HttpServletRequest request) {
         log.error("Error no controlado en {}: ", request.getRequestURI(), ex);
 
-        ErrorResponse error = ErrorResponse.builder()
-                .timestamp(LocalDateTime.now())
-                .status(HttpStatus.INTERNAL_SERVER_ERROR.value())
-                .error("INTERNAL_SERVER_ERROR")
-                .message("Ocurrió un error interno en el servidor. Por favor intenta más tarde.")
-                .path(request.getRequestURI())
-                .build();
+        return respuesta(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL_SERVER_ERROR",
+                "Ocurrió un error interno en el servidor. Por favor intenta más tarde.", request);
+    }
 
-        return new ResponseEntity<>(error, HttpStatus.INTERNAL_SERVER_ERROR);
+    private ErrorResponse.ErrorResponseBuilder construir(HttpStatus status, String codigo, String mensaje,
+                                                         HttpServletRequest request) {
+        return ErrorResponse.builder()
+                .timestamp(LocalDateTime.now())
+                .status(status.value())
+                .error(codigo)
+                .message(mensaje)
+                .path(request.getRequestURI());
+    }
+
+    private ResponseEntity<ErrorResponse> respuesta(HttpStatus status, String codigo, String mensaje,
+                                                    HttpServletRequest request) {
+        return new ResponseEntity<>(construir(status, codigo, mensaje, request).build(), status);
     }
 }

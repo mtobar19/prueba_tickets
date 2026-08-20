@@ -14,20 +14,17 @@
         <h5 class="text-secondary">Verificando credenciales y redirigiendo...</h5>
     </div>
 
+    <script src="/js/tickets-auth.js"></script>
     <script>
         async function redirigirSegunRol() {
-            const token = localStorage.getItem("jwt_token");
-            if (!token) {
-                window.location.href = "/login";
+            if (!TicketsAuth.obtenerToken()) {
+                TicketsAuth.irALogin();
                 return;
             }
 
             try {
                 // Consulta los datos del usuario logueado en tu backend
-                const response = await fetch("/api/v1/dashboard/data", {
-                    method: "GET",
-                    headers: { "Authorization": "Bearer " + token }
-                });
+                const response = await TicketsAuth.apiFetch("/api/v1/dashboard/data", { method: "GET" });
 
                 if (!response.ok) throw new Error("Token expirado o inválido");
 
@@ -45,8 +42,7 @@
 
             } catch (error) {
                 console.error("Error en la redirección:", error);
-                localStorage.removeItem("jwt_token");
-                window.location.href = "/login";
+                TicketsAuth.cerrarSesion();
             }
         }
 

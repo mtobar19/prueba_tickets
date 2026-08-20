@@ -91,6 +91,7 @@
         </form>
     </div>
 
+    <script src="/js/tickets-auth.js"></script>
     <script>
         document.addEventListener("DOMContentLoaded", function() {
             const formLogin = document.getElementById("formLogin");
@@ -132,7 +133,7 @@
                         }
 
                         if (token) {
-                            localStorage.setItem("jwt_token", token);
+                            TicketsAuth.guardarToken(token);
                             window.location.href = "/dashboard";
                         } else {
                             alerta.textContent = "No se encontró el token en la respuesta.";

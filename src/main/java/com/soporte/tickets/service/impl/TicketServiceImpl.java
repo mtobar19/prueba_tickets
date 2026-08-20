@@ -31,8 +31,7 @@ public class TicketServiceImpl implements TicketService {
     @Override
     @Transactional
     public TicketResponse crearTicket(TicketCreateRequest request, String emailUsuario) {
-        Usuario solicitante = usuarioRepository.findByEmail(emailUsuario)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuario", "email", emailUsuario));
+        Usuario solicitante = buscarUsuarioPorEmail(emailUsuario);
 
         Ticket ticket = Ticket.builder()
                 .titulo(request.getTitulo())
@@ -70,46 +69,21 @@ public class TicketServiceImpl implements TicketService {
     @Override
     @Transactional
     public TicketResponse actualizarTicket(Long id, TicketCreateRequest request) {
-        Ticket ticket = ticketRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket", "id", id));
-
-        ticket.setTitulo(request.getTitulo());
-        ticket.setDescripcion(request.getDescripcion());
-        ticket.setCategoria(request.getCategoria());
-
-        iaService.clasificarYEnriquecerTicket(ticket);
-
-        Ticket ticketActualizado = ticketRepository.save(ticket);
-        return ticketMapper.toResponse(ticketActualizado);
+        return aplicarCambios(buscarTicket(id), request);
     }
 
     @Override
     @Transactional
     public TicketResponse actualizarTicketPorUsuario(Long id, TicketCreateRequest request, String emailUsuario) {
-        Ticket ticket = ticketRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket", "id", id));
-
-        Usuario usuario = usuarioRepository.findByEmail(emailUsuario)
-                .orElseThrow(() -> new ResourceNotFoundException("Usuario", "email", emailUsuario));
-
-        // ✅ CORREGIDO: Usando el rol en singular de la entidad Usuario y métodos de dominio
-        boolean esTecnicoAdmin = (usuario.getRol() != null && usuario.getRol().esPersonalTecnico())
-                || (usuario.getRol() != null && usuario.getRol().name().contains("ADMIN"))
-                || (usuario.getRol() != null && usuario.getRol().name().contains("SOPORTE"));
+        Ticket ticket = buscarTicket(id);
+        Usuario usuario = buscarUsuarioPorEmail(emailUsuario);
 
         // Si no es técnico ni admin, validamos estrictamente que el ticket le pertenezca
-        if (!esTecnicoAdmin && !ticket.getUsuario().getId().equals(usuario.getId())) {
+        if (!esPersonalTecnicoOAdmin(usuario) && !ticket.getUsuario().getId().equals(usuario.getId())) {
             throw new AccessDeniedException("No tienes permisos para modificar este ticket porque no te pertenece.");
         }
 
-        ticket.setTitulo(request.getTitulo());
-        ticket.setDescripcion(request.getDescripcion());
-        ticket.setCategoria(request.getCategoria());
-
-        iaService.clasificarYEnriquecerTicket(ticket);
-
-        Ticket ticketActualizado = ticketRepository.save(ticket);
-        return ticketMapper.toResponse(ticketActualizado);
+        return aplicarCambios(ticket, request);
     }
 
     @Override
@@ -122,8 +96,7 @@ public class TicketServiceImpl implements TicketService {
     @Override
     @Transactional
     public TicketResponse cambiarEstado(Long id, EstadoTicket nuevoEstado) {
-        Ticket ticket = ticketRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket", "id", id));
+        Ticket ticket = buscarTicket(id);
 
         Usuario usuarioSistema = usuarioRepository.findAll().stream().findFirst()
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario", "sistema", "No hay usuarios registrados"));
@@ -136,8 +109,7 @@ public class TicketServiceImpl implements TicketService {
     @Override
     @Transactional
     public TicketResponse asignarTecnico(Long id, Long tecnicoId) {
-        Ticket ticket = ticketRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket", "id", id));
+        Ticket ticket = buscarTicket(id);
 
         Usuario tecnico = usuarioRepository.findById(tecnicoId)
                 .orElseThrow(() -> new ResourceNotFoundException("Usuario", "id", tecnicoId));
@@ -152,10 +124,38 @@ public class TicketServiceImpl implements TicketService {
     @Override
     @Transactional
     public void eliminarTicket(Long id) {
-        Ticket ticket = ticketRepository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Ticket", "id", id));
-        
+        Ticket ticket = buscarTicket(id);
+
         ticket.setEliminado(true);
         ticketRepository.save(ticket);
+    }
+
+    private Ticket buscarTicket(Long id) {
+        return ticketRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Ticket", "id", id));
+    }
+
+    private Usuario buscarUsuarioPorEmail(String email) {
+        return usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("Usuario", "email", email));
+    }
+
+    private boolean esPersonalTecnicoOAdmin(Usuario usuario) {
+        Rol rol = usuario.getRol();
+        return rol != null
+                && (rol.esPersonalTecnico() || rol.name().contains("ADMIN") || rol.name().contains("SOPORTE"));
+    }
+
+    /**
+     * Aplica los campos editables del request, reclasifica con IA y persiste el ticket.
+     */
+    private TicketResponse aplicarCambios(Ticket ticket, TicketCreateRequest request) {
+        ticket.setTitulo(request.getTitulo());
+        ticket.setDescripcion(request.getDescripcion());
+        ticket.setCategoria(request.getCategoria());
+
+        iaService.clasificarYEnriquecerTicket(ticket);
+
+        return ticketMapper.toResponse(ticketRepository.save(ticket));
     }
 }

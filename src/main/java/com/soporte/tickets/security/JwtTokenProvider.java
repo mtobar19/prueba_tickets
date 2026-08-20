@@ -1,9 +1,10 @@
 package com.soporte.tickets.security;
 
-import io.jsonwebtoken.*;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -15,7 +16,6 @@ import java.util.Date;
 /**
  * Componente de utilidad para la generación, lectura y validación de tokens JWT.
  */
-@Slf4j
 @Component
 public class JwtTokenProvider {
 
@@ -43,6 +43,8 @@ public class JwtTokenProvider {
 
     /**
      * Extrae el email/username contenido en el Subject del JWT.
+     * Propaga {@link io.jsonwebtoken.JwtException} si el token está expirado,
+     * malformado o su firma no es válida, para que el llamador decida cómo responder.
      */
     public String obtenerUsernameDelJWT(String token) {
         Claims claims = Jwts.parserBuilder()
@@ -52,28 +54,6 @@ public class JwtTokenProvider {
                 .getBody();
 
         return claims.getSubject();
-    }
-
-    /**
-     * Valida la firma criptográfica y expiración del token JWT.
-     */
-    public boolean validarToken(String token) {
-        try {
-            Jwts.parserBuilder()
-                    .setSigningKey(obtenerClaveFirma())
-                    .build()
-                    .parseClaimsJws(token);
-            return true;
-        } catch (SecurityException | MalformedJwtException ex) {
-            log.error("Firma JWT inválida: {}", ex.getMessage());
-        } catch (ExpiredJwtException ex) {
-            log.error("Token JWT expirado: {}", ex.getMessage());
-        } catch (UnsupportedJwtException ex) {
-            log.error("Token JWT no soportado: {}", ex.getMessage());
-        } catch (IllegalArgumentException ex) {
-            log.error("La cadena JWT está vacía o es nula: {}", ex.getMessage());
-        }
-        return false;
     }
 
     private Key obtenerClaveFirma() {

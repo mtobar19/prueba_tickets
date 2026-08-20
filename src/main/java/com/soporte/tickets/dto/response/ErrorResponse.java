@@ -56,5 +56,4 @@ public class ErrorResponse {
                 .detallesValidacion(detallesValidacion)
                 .build();
     }
-    private Map<String, String> detallesCampos;
 }

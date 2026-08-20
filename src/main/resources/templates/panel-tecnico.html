@@ -155,22 +155,46 @@
     <script>
         function apiFetch(url, options = {}) {
             const token = localStorage.getItem("jwt_token");
-            if (!token) { window.location.href = "/login"; return Promise.reject("Sin token"); }
+            if (!token) { window.location.href = "/login"; return Promise.reject(new Error("Sin token de sesión")); }
             options.headers = { ...options.headers, "Authorization": "Bearer " + token };
             return fetch(url, options);
         }
 
+        // Extrae el mensaje del ErrorResponse de la API para no ocultar la causa real del fallo
+        async function mensajeDeError(res, mensajePorDefecto) {
+            try {
+                const cuerpo = await res.json();
+                const detalles = cuerpo.detallesValidacion
+                    ? Object.entries(cuerpo.detallesValidacion).map(([c, m]) => `${c}: ${m}`).join("\n")
+                    : "";
+                if (cuerpo.message) return detalles ? `${cuerpo.message}\n${detalles}` : cuerpo.message;
+            } catch (e) {
+                console.error("Respuesta de error sin cuerpo JSON", e);
+            }
+            return `${mensajePorDefecto} (HTTP ${res.status})`;
+        }
+
+        async function manejarFallo(res, mensajePorDefecto) {
+            const mensaje = await mensajeDeError(res, mensajePorDefecto);
+            console.error(`${res.status} ${res.url}: ${mensaje}`);
+            if (res.status === 401) { cerrarSesion(mensaje); return; }
+            alert(mensaje);
+        }
+
         let ticketsGlobales = [];
 
-        function cargarDashboard() {
-            apiFetch("/api/v1/dashboard/data", { method: "GET" })
-            .then(res => res.json())
-            .then(data => {
+        async function cargarDashboard() {
+            try {
+                const res = await apiFetch("/api/v1/dashboard/data", { method: "GET" });
+                if (!res.ok) { await manejarFallo(res, "No se pudieron cargar los tickets"); return; }
+                const data = await res.json();
                 document.getElementById("lblUsuario").textContent = "Técnico: " + data.username;
                 ticketsGlobales = data.tickets || [];
                 renderizarTabla(ticketsGlobales);
-            })
-            .catch(err => { console.error(err); cerrarSesion(); });
+            } catch (err) {
+                console.error(err);
+                alert("No se pudo contactar con el servidor: " + err.message);
+            }
         }
 
         function renderizarTabla(lista) {
@@ -261,21 +285,33 @@
                 method: id ? "PUT" : "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify(payload)
-            }).then(res => {
+            }).then(async res => {
                 if (res.ok) {
                     bootstrap.Modal.getInstance(document.getElementById("modalTicket")).hide();
                     cargarDashboard();
-                } else { alert("Error al procesar ticket"); }
+                } else { await manejarFallo(res, "Error al procesar ticket"); }
+            }).catch(err => {
+                console.error(err);
+                alert("No se pudo contactar con el servidor: " + err.message);
             });
         });
 
         function cambiarEstado(id, val) {
             apiFetch(`/api/v1/tickets/${id}/estado?estado=${val}`, { method: "PATCH" })
-            .then(r => { if (r.ok) cargarDashboard(); else alert("Error al cambiar estado"); });
+            .then(async r => {
+                if (r.ok) cargarDashboard();
+                else { await manejarFallo(r, "Error al cambiar estado"); cargarDashboard(); }
+            })
+            .catch(err => { console.error(err); alert("No se pudo contactar con el servidor: " + err.message); });
         }
 
         window.onload = () => { if (!localStorage.getItem("jwt_token")) window.location.href = "/login"; else cargarDashboard(); };
-        function cerrarSesion() { localStorage.removeItem("jwt_token"); window.location.href = "/login"; }
+
+        function cerrarSesion(motivo) {
+            if (motivo) alert(motivo);
+            localStorage.removeItem("jwt_token");
+            window.location.href = "/login";
+        }
     </script>
 </body>
 </html>

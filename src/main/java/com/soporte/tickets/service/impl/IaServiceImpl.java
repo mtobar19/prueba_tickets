@@ -6,8 +6,6 @@ import com.soporte.tickets.service.IaService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.HashSet;
-import java.util.Set;
 
 @Slf4j
 @Service
@@ -15,11 +13,15 @@ public class IaServiceImpl implements IaService {
 
     @Override
     public void clasificarYEnriquecerTicket(Ticket ticket) {
+        if (ticket == null) {
+            throw new IllegalArgumentException("No se puede clasificar un ticket nulo");
+        }
+
         log.info("🤖 Procesando ticket con IA ID: {}", ticket.getId());
 
-        String descripcion = ticket.getDescripcion().toLowerCase();
-        String titulo = ticket.getTitulo().toLowerCase();
-        String textoCompleto = titulo + " " + descripcion;
+        String descripcion = ticket.getDescripcion() != null ? ticket.getDescripcion() : "";
+        String titulo = ticket.getTitulo() != null ? ticket.getTitulo() : "";
+        String textoCompleto = (titulo + " " + descripcion).toLowerCase();
 
         // 1. Detección heurística de prioridad
         if (textoCompleto.contains("caído") || textoCompleto.contains("urgente") || textoCompleto.contains("servidor") || textoCompleto.contains("bloqueo") || textoCompleto.contains("critico")) {
@@ -31,10 +33,10 @@ public class IaServiceImpl implements IaService {
         }
 
         // 2. Generación de Resumen Automático
-        String resumen = "Resumen IA: " + (ticket.getDescripcion().length() > 80 
-                ? ticket.getDescripcion().substring(0, 80) + "..." 
-                : ticket.getDescripcion());
-        
+        String resumen = "Resumen IA: " + (descripcion.length() > 80
+                ? descripcion.substring(0, 80) + "..."
+                : descripcion);
+
         ticket.setResumenIa(resumen);
         ticket.setProcesadoPorIa(true);
 

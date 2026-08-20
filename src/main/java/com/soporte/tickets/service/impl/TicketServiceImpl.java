@@ -10,6 +10,7 @@ import com.soporte.tickets.repository.UsuarioRepository;
 import com.soporte.tickets.service.IaService;
 import com.soporte.tickets.service.TicketService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.access.AccessDeniedException;
@@ -18,9 +19,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
-@SuppressWarnings("all")
 public class TicketServiceImpl implements TicketService {
 
     private final TicketRepository ticketRepository;
@@ -43,8 +44,8 @@ public class TicketServiceImpl implements TicketService {
                 .usuario(solicitante)
                 .build();
 
-        // 1. La IA prioriza y clasifica el ticket
-        iaService.clasificarYEnriquecerTicket(ticket);
+        // 1. La IA prioriza y clasifica el ticket (enriquecimiento best-effort)
+        enriquecerConIa(ticket);
 
         // 2. Se asigna automáticamente si hay técnico disponible
         List<Usuario> tecnicosDisponibles = usuarioRepository.findTecnicosConMenosCarga();
@@ -77,7 +78,7 @@ public class TicketServiceImpl implements TicketService {
         ticket.setDescripcion(request.getDescripcion());
         ticket.setCategoria(request.getCategoria());
 
-        iaService.clasificarYEnriquecerTicket(ticket);
+        enriquecerConIa(ticket);
 
         Ticket ticketActualizado = ticketRepository.save(ticket);
         return ticketMapper.toResponse(ticketActualizado);
@@ -106,7 +107,7 @@ public class TicketServiceImpl implements TicketService {
         ticket.setDescripcion(request.getDescripcion());
         ticket.setCategoria(request.getCategoria());
 
-        iaService.clasificarYEnriquecerTicket(ticket);
+        enriquecerConIa(ticket);
 
         Ticket ticketActualizado = ticketRepository.save(ticket);
         return ticketMapper.toResponse(ticketActualizado);
@@ -157,5 +158,19 @@ public class TicketServiceImpl implements TicketService {
         
         ticket.setEliminado(true);
         ticketRepository.save(ticket);
+    }
+
+    /**
+     * El enriquecimiento por IA es un complemento opcional: si falla, el ticket se
+     * guarda igualmente marcado como no procesado y el fallo queda registrado en el log.
+     */
+    private void enriquecerConIa(Ticket ticket) {
+        try {
+            iaService.clasificarYEnriquecerTicket(ticket);
+        } catch (RuntimeException ex) {
+            ticket.setProcesadoPorIa(false);
+            log.error("Fallo el enriquecimiento por IA del ticket {}; se continúa sin datos de IA",
+                    ticket.getId() != null ? ticket.getId() : ticket.getCodigoTicket(), ex);
+        }
     }
 }
